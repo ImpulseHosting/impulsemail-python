@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import time
 from typing import Mapping, Optional, Union
 
@@ -55,19 +56,26 @@ def verify_webhook(
     now: Optional[int] = None,
 ) -> bool:
     """Verify a signed webhook delivery with constant-time comparison and replay check."""
-    if not secret or not isinstance(signature, str) or not signature.startswith(SIGNATURE_PREFIX):
+    if not secret or not isinstance(signature, str):
+        return False
+    trimmed_sig = signature.strip()
+    if not trimmed_sig.startswith(SIGNATURE_PREFIX):
         return False
     ts = _parse_timestamp(timestamp)
     if ts is None:
         return False
-    if tolerance_seconds < 0:
+    if (
+        not isinstance(tolerance_seconds, (int, float))
+        or isinstance(tolerance_seconds, bool)
+        or not math.isfinite(tolerance_seconds)
+        or tolerance_seconds <= 0
+    ):
         return False
-    if tolerance_seconds > 0:
-        current = int(time.time()) if now is None else int(now)
-        if abs(current - ts) > tolerance_seconds:
-            return False
+    current = int(time.time()) if now is None else int(now)
+    if abs(current - ts) > tolerance_seconds:
+        return False
     expected = sign_webhook(raw_body, ts, secret)
-    return hmac.compare_digest(expected, signature.strip())
+    return hmac.compare_digest(expected.encode("utf-8"), trimmed_sig.encode("utf-8"))
 
 
 def verify_webhook_headers(
@@ -79,9 +87,11 @@ def verify_webhook_headers(
     now: Optional[int] = None,
 ) -> bool:
     """Read `X-Impulse-Timestamp` and `X-Impulse-Signature` case-insensitively and verify."""
+    if not isinstance(headers, Mapping):
+        return False
     ts = ""
     sig = ""
-    for k, v in (headers or {}).items():
+    for k, v in headers.items():
         lk = str(k).lower()
         if lk == "x-impulse-timestamp":
             ts = str(v)

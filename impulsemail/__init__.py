@@ -12,7 +12,7 @@ from .client import (
 from .exceptions import ImpulseMailError
 from .webhooks import WebhooksClient, sign_webhook, verify_webhook, verify_webhook_headers
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "__version__",

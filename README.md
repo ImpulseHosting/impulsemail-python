@@ -1,6 +1,17 @@
 # `impulsemail` (Python 3.9+)
 
-Zero-dependency Python 3.9+ SDK for the ImpulseMail HTTP API and signed webhooks (stdlib only).
+Official **zero-dependency** Python 3.9+ SDK for the [ImpulseMail](https://impulsemail.io) transactional email REST API (11 sending, scheduling, template, and domain endpoints) and HMAC-SHA256 signed webhooks — built strictly on Python's standard library (`urllib`, `hmac`, `hashlib`, `json`). Defaults to `https://api.impulsemail.io` (override with `base_url` for self-hosted white-label ImpulseMail servers).
+
+- **Website & Pricing:** [impulsemail.io](https://impulsemail.io) · [Compare vs. Postmark / SendGrid / Mailgun / SES](https://impulsemail.io/compare)
+- **Framework Guide:** [Python, Django & FastAPI Integration](https://impulsemail.io/integrations/python-django)
+- **Free Deliverability Tools:** [DNS Grader](https://impulsemail.io/tools/dns-check) · [BIMI SVG Converter](https://impulsemail.io/tools/bimi-converter) · [DMARC XML Viewer](https://impulsemail.io/tools/dmarc-viewer) · [SMTP Bounce Decoder](https://impulsemail.io/tools/smtp-codes)
+- **Full Documentation:** [docs.impulsemail.io/developers/sdks](https://docs.impulsemail.io/developers/sdks)
+
+## Install
+
+```bash
+pip install impulsemail
+```
 
 ## Quickstart
 
@@ -8,15 +19,15 @@ Zero-dependency Python 3.9+ SDK for the ImpulseMail HTTP API and signed webhooks
 import os
 from impulsemail import ImpulseMail
 
-client = ImpulseMail(
-    api_key=os.environ["IMPULSEMAIL_API_KEY"],
-    base_url=os.environ.get("IMPULSEMAIL_BASE_URL", "https://mail.example.com"),
-)
+# Defaults to https://api.impulsemail.io automatically
+client = ImpulseMail(api_key=os.environ["IMPULSEMAIL_API_KEY"])
 
 sent = client.emails.send(
     from_="Acme <hello@example.com>",
-    to="user@example.org",
+    to="user@example.org",  # or "delivered@sink.test" in CI (0 quota burn)
     subject="Welcome aboard",
+    stream="transactional",
+    list_unsubscribe=False,
     html="<h1>Hello!</h1>",
     text="Hello!",
     tags={"campaign": "onboarding"},

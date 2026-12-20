@@ -344,6 +344,29 @@ class ClientTest(unittest.TestCase):
 
         client = ImpulseMail("imk_py", self.base_url)
         self.assertTrue(client.webhooks.verify(raw_body, now, sig, secret, 300, now=now))
+        self.assertTrue(client.webhooks.verify(raw_body, now, f"  {sig}  ", secret, 300, now=now))
+        # NaN, Infinity, -Infinity, bool, and <=0 tolerances must be rejected fail-closed
+        for bad_tol in (float("nan"), float("inf"), float("-inf"), 0, -5, True, False):
+            self.assertFalse(
+                verify_webhook(raw_body, now, sig, secret, bad_tol, now=now),
+                f"expected tolerance {bad_tol!r} to be rejected",
+            )
+
+    def test_empty_hostname_and_invalid_json_handling(self) -> None:
+        with self.assertRaises(ValueError):
+            ImpulseMail("imk_py", "https:///v1")
+        with self.assertRaises(ValueError):
+            ImpulseMail("imk_py", "not-a-url")
+
+        client = ImpulseMail("imk_py", self.base_url)
+        self.state.next_response = {
+            "status": 200,
+            "headers": {"Content-Type": "text/html"},
+            "body": "<html>not json</html>",
+        }
+        with self.assertRaises(ImpulseMailError) as ctx:
+            client.domains.list()
+        self.assertEqual(ctx.exception.error_code, "invalid_json")
 
 
 if __name__ == "__main__":

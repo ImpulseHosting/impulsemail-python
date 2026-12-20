@@ -13,7 +13,7 @@ from .exceptions import ImpulseMailError
 from .webhooks import WebhooksClient
 
 DEFAULT_TIMEOUT_SECONDS = 30.0
-SDK_USER_AGENT = "impulsemail-python/0.1.0"
+SDK_USER_AGENT = "impulsemail-python/0.1.1"
 
 
 @dataclasses.dataclass
@@ -44,10 +44,28 @@ class EmailAttachment:
         return out
 
 
-def _normalize_base_url(raw_url: str) -> str:
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Never auto-follow HTTP redirects so Bearer credentials cannot leak across origins."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        raise urllib.error.HTTPError(req.full_url, code, f"Redirect blocked ({msg})", headers, fp)
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+
+
+def _normalize_base_url(raw_url: str, *, allow_insecure_http: bool = False) -> str:
     clean = raw_url.strip().rstrip("/")
     if clean.endswith("/v1"):
         clean = clean[:-3].rstrip("/")
+    parsed = urllib.parse.urlparse(clean)
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise ValueError(f"Invalid base_url (missing hostname): {clean}")
+    if scheme != "https":
+        if not (scheme == "http" and (host in ("localhost", "127.0.0.1", "::1") or allow_insecure_http)):
+            raise ValueError("base_url must use https:// (pass allow_insecure_http=True only for local development)")
     return clean
 
 
@@ -215,6 +233,7 @@ class ImpulseMail:
         timeout: Optional[float] = None,
         timeout_ms: Optional[int] = None,
         default_headers: Optional[Mapping[str, str]] = None,
+        allow_insecure_http: bool = False,
     ) -> None:
         resolved_key = (api_key if api_key is not None else os.environ.get("IMPULSEMAIL_API_KEY", "")).strip()
         resolved_url = (
@@ -225,7 +244,7 @@ class ImpulseMail:
             raise ValueError("API key is required (pass api_key or set IMPULSEMAIL_API_KEY)")
 
         self._api_key = resolved_key
-        self._base_url = _normalize_base_url(resolved_url)
+        self._base_url = _normalize_base_url(resolved_url, allow_insecure_http=allow_insecure_http)
         if timeout_ms is not None:
             self._timeout = max(0.001, float(timeout_ms) / 1000.0)
         elif timeout is not None:
@@ -264,11 +283,21 @@ class ImpulseMail:
 
         req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+            with _NO_REDIRECT_OPENER.open(req, timeout=self._timeout) as resp:
                 raw_text = resp.read().decode("utf-8", "replace")
                 if not raw_text:
                     return {}
-                parsed = json.loads(raw_text)
+                try:
+                    parsed = json.loads(raw_text)
+                except ValueError as exc:
+                    status_code = getattr(resp, "status", 200)
+                    raise ImpulseMailError(
+                        f"Invalid JSON response from {method} {path}: {exc}",
+                        status_code=status_code,
+                        error_code="invalid_json",
+                        detail=raw_text[:200],
+                        body=raw_text,
+                    ) from None
                 return parsed if isinstance(parsed, dict) else {"data": parsed}
         except urllib.error.HTTPError as exc:
             raw_err = exc.read().decode("utf-8", "replace")
