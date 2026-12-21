@@ -3,11 +3,27 @@ from __future__ import annotations
 import hashlib
 import hmac
 import math
+import re
 import time
-from typing import Mapping, Optional, Union
+import urllib.parse
+from typing import Any, Mapping, Optional, Sequence, Union
 
 DEFAULT_TOLERANCE_SECONDS = 300
 SIGNATURE_PREFIX = "sha256="
+_POS_INT_RE = re.compile(r"^[1-9]\d*$")
+
+
+def _safe_int_id(value: Union[int, str], label: str = "id") -> str:
+    if isinstance(value, bool):
+        raise ValueError(f"Invalid {label}")
+    if isinstance(value, int):
+        if value <= 0:
+            raise ValueError(f"Invalid {label}")
+        return str(value)
+    clean = str(value or "").strip()
+    if not _POS_INT_RE.match(clean):
+        raise ValueError(f"Invalid {label}")
+    return clean
 
 
 def _to_bytes(raw_body: Union[bytes, bytearray, str]) -> bytes:
@@ -101,7 +117,85 @@ def verify_webhook_headers(
 
 
 class WebhooksClient:
-    """Webhook signature helper exposed on `client.webhooks`."""
+    """Webhook CRUD, delivery history/replay, and signature helper exposed on `client.webhooks`."""
+
+    def __init__(self, client: Any = None) -> None:
+        self._client = client
+
+    def _require_client(self) -> Any:
+        if self._client is None:
+            raise RuntimeError("WebhooksClient API methods require an ImpulseMail client instance")
+        return self._client
+
+    def list(self) -> dict[str, Any]:
+        """GET /v1/webhooks."""
+        return self._require_client().request("GET", "/v1/webhooks")
+
+    def create(self, url: str, events: Optional[Sequence[str]] = None) -> dict[str, Any]:
+        """POST /v1/webhooks."""
+        body: dict[str, Any] = {"url": url}
+        if events is not None:
+            body["events"] = list(events)
+        return self._require_client().request("POST", "/v1/webhooks", body=body)
+
+    def get(self, webhook_id: Union[int, str]) -> dict[str, Any]:
+        """GET /v1/webhooks/{id}."""
+        return self._require_client().request("GET", f"/v1/webhooks/{_safe_int_id(webhook_id, 'webhook id')}")
+
+    def update(
+        self,
+        webhook_id: Union[int, str],
+        opts: Optional[Mapping[str, Any]] = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """PATCH /v1/webhooks/{id}."""
+        body: dict[str, Any] = {}
+        if opts is not None:
+            body.update(opts)
+        for k, v in kwargs.items():
+            if v is not None:
+                body[k] = v
+        return self._require_client().request(
+            "PATCH",
+            f"/v1/webhooks/{_safe_int_id(webhook_id, 'webhook id')}",
+            body=body,
+        )
+
+    def delete(self, webhook_id: Union[int, str]) -> dict[str, Any]:
+        """DELETE /v1/webhooks/{id}."""
+        return self._require_client().request("DELETE", f"/v1/webhooks/{_safe_int_id(webhook_id, 'webhook id')}")
+
+    def test(self, webhook_id: Union[int, str], event_type: Optional[str] = None) -> dict[str, Any]:
+        """POST /v1/webhooks/{id}/test."""
+        body: dict[str, Any] = {"event_type": event_type} if event_type else {}
+        return self._require_client().request(
+            "POST",
+            f"/v1/webhooks/{_safe_int_id(webhook_id, 'webhook id')}/test",
+            body=body,
+        )
+
+    def list_deliveries(self, webhook_id: Union[int, str], limit: Optional[int] = None) -> dict[str, Any]:
+        """GET /v1/webhooks/{id}/deliveries."""
+        seg = _safe_int_id(webhook_id, "webhook id")
+        qs = f"?{urllib.parse.urlencode({'limit': int(limit)})}" if limit is not None else ""
+        return self._require_client().request("GET", f"/v1/webhooks/{seg}/deliveries{qs}")
+
+    def replay_delivery(self, delivery_id: Union[int, str]) -> dict[str, Any]:
+        """POST /v1/webhooks/deliveries/{delivery_id}/replay."""
+        seg = _safe_int_id(delivery_id, "delivery id")
+        return self._require_client().request("POST", f"/v1/webhooks/deliveries/{seg}/replay", body={})
+
+    def replay_event(self, webhook_id: Union[int, str], event_uid: str) -> dict[str, Any]:
+        """POST /v1/webhooks/{id}/replay-event."""
+        seg = _safe_int_id(webhook_id, "webhook id")
+        clean_uid = str(event_uid or "").strip()
+        if not clean_uid:
+            raise ValueError("Invalid event_uid")
+        return self._require_client().request(
+            "POST",
+            f"/v1/webhooks/{seg}/replay-event",
+            body={"event_uid": clean_uid},
+        )
 
     def verify(
         self,

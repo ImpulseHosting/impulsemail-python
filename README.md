@@ -1,6 +1,6 @@
 # `impulsemail` (Python 3.9+)
 
-Official **zero-dependency** Python 3.9+ SDK for the [ImpulseMail](https://impulsemail.io) transactional email REST API (11 sending, scheduling, template, and domain endpoints) and HMAC-SHA256 signed webhooks — built strictly on Python's standard library (`urllib`, `hmac`, `hashlib`, `json`). Defaults to `https://api.impulsemail.io` (override with `base_url` for self-hosted white-label ImpulseMail servers).
+Official **zero-dependency** Python 3.9+ SDK (`v0.2.0`) for the full [ImpulseMail](https://impulsemail.io) v1.1 REST API (sending, scheduling, templates, domains & BIMI, webhooks & delivery replay, events, suppressions, DMARC, tracking settings, reports, deliverability testing, credentials, inbound routes, team RBAC, and health) plus constant-time HMAC-SHA256 webhook verification — built strictly on Python's standard library (`urllib`, `hmac`, `hashlib`, `json`). Defaults to `https://api.impulsemail.io` (override with `base_url` for self-hosted white-label ImpulseMail servers).
 
 - **Website & Pricing:** [impulsemail.io](https://impulsemail.io) · [Compare vs. Postmark / SendGrid / Mailgun / SES](https://impulsemail.io/compare)
 - **Framework Guide:** [Python, Django & FastAPI Integration](https://impulsemail.io/integrations/python-django)
@@ -38,21 +38,23 @@ print(sent["message_uid"])
 
 ## API
 
-- `client.emails.send(params)` — `POST /v1/send`
-- `client.emails.batch(messages, idempotency_key=None)` — `POST /v1/send/batch`
-- `client.emails.get(message_uid)` — `GET /v1/messages/{message_uid}`
-- `client.emails.cancel(message_uid)` — `DELETE /v1/messages/{message_uid}/schedule`
-- `client.emails.resend(message_uid)` — `POST /v1/messages/{message_uid}/resend`
-- `client.emails.list_scheduled()` — `GET /v1/scheduled`
-- `client.templates.list()` — `GET /v1/templates`
-- `client.templates.get(slug)` — `GET /v1/templates/{slug}`
-- `client.templates.save(slug, params)` — `POST /v1/templates`
-- `client.templates.delete(slug)` — `DELETE /v1/templates/{slug}`
-- `client.domains.list()` — `GET /v1/domains`
-- `client.webhooks.verify(raw_body, timestamp, signature, secret, tolerance_seconds=300)`
+- **Emails:** `client.emails.send(...)`, `batch(messages, idempotency_key=None)`, `get(message_uid)`, `cancel(message_uid)`, `resend(message_uid)`, `list_scheduled()`
+- **Templates:** `client.templates.list()`, `get(slug)`, `save(slug, ...)`, `delete(slug)`
+- **Domains & BIMI:** `client.domains.list()`, `create(domain, list_unsub_mode=None)`, `get(domain)`, `update(domain, ...)`, `delete(domain)`, `verify(domain)`, `audit(domain)`, `bimi_get(domain)`, `bimi_delete(domain)`
+- **Webhooks:** `client.webhooks.list()`, `create(url, events=None)`, `get(id)`, `update(id, ...)`, `delete(id)`, `test(id, event_type=None)`, `list_deliveries(id, limit=None)`, `replay_delivery(delivery_id)`, `replay_event(id, event_uid)`, `verify(...)`, `verify_headers(...)`, `sign(...)`
+- **Events:** `client.events.list(type=..., domain=..., recipient=..., message_uid=..., tag=..., limit=..., cursor=...)`
+- **Suppressions:** `client.suppressions.list(search=..., limit=..., cursor=...)`, `add(email, reason="manual")`, `remove(email)`
+- **DMARC:** `client.dmarc.reports(domain=..., days=..., limit=...)`
+- **Settings:** `client.settings.get_tracking()`, `update_tracking(track_opens=..., track_clicks=..., tracking_domain=...)`
+- **Reports:** `client.reports.summary(days=..., domain=...)`, `charts(days=..., domain=..., tag=...)`
+- **Testing:** `client.testing.audit(domain)`
+- **Credentials:** `client.credentials.list()`, `create(...)`, `revoke(id)`
+- **Inbound:** `client.inbound.list()`, `set(domain, webhook_url, enabled=None)`, `delete(domain)`
+- **Team:** `client.team.list()`, `invite(email, role, display_name=None)`, `update_role(id, role)`, `remove(id)`
+- **Health:** `client.health()` (`GET /healthz`)
 
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 ```
