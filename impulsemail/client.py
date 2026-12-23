@@ -14,7 +14,7 @@ from .exceptions import ImpulseMailError
 from .webhooks import WebhooksClient
 
 DEFAULT_TIMEOUT_SECONDS = 30.0
-SDK_USER_AGENT = "impulsemail-python/0.3.0"
+SDK_USER_AGENT = "impulsemail-python/0.3.1"
 
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _DOMAIN_RE = re.compile(
