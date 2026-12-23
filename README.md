@@ -58,3 +58,18 @@ print(sent["message_uid"])
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 ```
+
+
+## Django `EmailBackend` (Zero Extra Dependencies)
+
+Use ImpulseMail over HTTPS directly from Django's built-in `send_mail()` and `EmailMultiAlternatives` without configuring SMTP:
+
+```python
+# settings.py
+EMAIL_BACKEND = "impulsemail.django.EmailBackend"
+IMPULSEMAIL_API_KEY = os.environ["IMPULSEMAIL_API_KEY"]
+IMPULSEMAIL_STREAM = "transactional"
+IMPULSEMAIL_LIST_UNSUBSCRIBE = False
+```
+
+Every sent message receives `message.impulsemail_message_uid` and `message.impulsemail_response`.
