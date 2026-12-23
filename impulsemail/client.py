@@ -14,7 +14,7 @@ from .exceptions import ImpulseMailError
 from .webhooks import WebhooksClient
 
 DEFAULT_TIMEOUT_SECONDS = 30.0
-SDK_USER_AGENT = "impulsemail-python/0.2.0"
+SDK_USER_AGENT = "impulsemail-python/0.3.0"
 
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _DOMAIN_RE = re.compile(
@@ -274,6 +274,62 @@ class TemplatesClient:
         """DELETE /v1/templates/{slug}."""
         return self._client.request("DELETE", f"/v1/templates/{_safe_path_segment(slug, 'slug')}")
 
+    def compile(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """POST /v1/templates/compile (Visual Blocks, MJML, or Master Layout composition)."""
+        body: dict[str, Any] = {}
+        if params is not None:
+            body.update(params)
+        body.update(kwargs)
+        return self._client.request("POST", "/v1/templates/compile", body=body)
+
+    def list_layouts(self) -> dict[str, Any]:
+        """GET /v1/layouts."""
+        return self._client.request("GET", "/v1/layouts")
+
+    def save_layout(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """POST /v1/layouts."""
+        body: dict[str, Any] = {}
+        if params is not None:
+            body.update(params)
+        body.update(kwargs)
+        return self._client.request("POST", "/v1/layouts", body=body)
+
+    def get_layout(self, slug: str) -> dict[str, Any]:
+        """GET /v1/layouts/{slug}."""
+        return self._client.request("GET", f"/v1/layouts/{_safe_path_segment(slug, 'slug')}")
+
+    def delete_layout(self, slug: str) -> dict[str, Any]:
+        """DELETE /v1/layouts/{slug}."""
+        return self._client.request("DELETE", f"/v1/layouts/{_safe_path_segment(slug, 'slug')}")
+
+    def list_topics(self) -> dict[str, Any]:
+        """GET /v1/topics."""
+        return self._client.request("GET", "/v1/topics")
+
+    def save_topic(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """POST /v1/topics."""
+        body: dict[str, Any] = {}
+        if params is not None:
+            body.update(params)
+        body.update(kwargs)
+        return self._client.request("POST", "/v1/topics", body=body)
+
+    def delete_topic(self, slug: str) -> dict[str, Any]:
+        """DELETE /v1/topics/{slug}."""
+        return self._client.request("DELETE", f"/v1/topics/{_safe_path_segment(slug, 'slug')}")
+
+    def get_preferences(self, email: str) -> dict[str, Any]:
+        """GET /v1/preferences/{email}."""
+        return self._client.request("GET", f"/v1/preferences/{urllib.parse.quote(email.strip(), safe='')}")
+
+    def update_preferences(self, email: str, topics: Mapping[str, Any]) -> dict[str, Any]:
+        """PUT /v1/preferences/{email}."""
+        return self._client.request(
+            "PUT",
+            f"/v1/preferences/{urllib.parse.quote(email.strip(), safe='')}",
+            body={"topics": dict(topics)},
+        )
+
 
 class DomainsClient:
     def __init__(self, client: ImpulseMail) -> None:
@@ -330,6 +386,22 @@ class DomainsClient:
         """DELETE /v1/domains/{domain}/bimi."""
         return self._client.request("DELETE", f"/v1/domains/{_safe_domain(domain)}/bimi")
 
+    def mtasts_get(self, domain: str) -> dict[str, Any]:
+        """GET /v1/domains/{domain}/mtasts."""
+        return self._client.request("GET", f"/v1/domains/{_safe_domain(domain)}/mtasts")
+
+    def mtasts_set(self, domain: str, opts: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """PUT /v1/domains/{domain}/mtasts."""
+        body: dict[str, Any] = {}
+        if opts is not None:
+            body.update(opts)
+        body.update(kwargs)
+        return self._client.request("PUT", f"/v1/domains/{_safe_domain(domain)}/mtasts", body=body)
+
+    def mtasts_delete(self, domain: str) -> dict[str, Any]:
+        """DELETE /v1/domains/{domain}/mtasts."""
+        return self._client.request("DELETE", f"/v1/domains/{_safe_domain(domain)}/mtasts")
+
 
 class EventsClient:
     def __init__(self, client: ImpulseMail) -> None:
@@ -370,6 +442,31 @@ class DmarcClient:
         """GET /v1/dmarc/reports (supports domain, days, limit)."""
         qs = _build_query(params, **kwargs)
         return self._client.request("GET", f"/v1/dmarc/reports{qs}")
+
+    def shield_summary(self, domain: Optional[str] = None) -> dict[str, Any]:
+        """GET /v1/shield/summary."""
+        qs = _build_query({"domain": domain} if domain else None)
+        return self._client.request("GET", f"/v1/shield/summary{qs}")
+
+    def tlsrpt_reports(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """GET /v1/tlsrpt/reports (supports domain, limit)."""
+        qs = _build_query(params, **kwargs)
+        return self._client.request("GET", f"/v1/tlsrpt/reports{qs}")
+
+    def deliverability_advisor(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """GET /v1/deliverability/advisor (supports domain, days)."""
+        qs = _build_query(params, **kwargs)
+        return self._client.request("GET", f"/v1/deliverability/advisor{qs}")
+
+    def postmaster_stats(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """GET /v1/reputation/postmaster (supports domain, days)."""
+        qs = _build_query(params, **kwargs)
+        return self._client.request("GET", f"/v1/reputation/postmaster{qs}")
+
+    def snds_stats(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """GET /v1/reputation/snds (supports days)."""
+        qs = _build_query(params, **kwargs)
+        return self._client.request("GET", f"/v1/reputation/snds{qs}")
 
 
 class SettingsClient:
@@ -412,6 +509,41 @@ class TestingClient:
         """POST /v1/testing/audit."""
         clean = urllib.parse.unquote(_safe_domain(domain))
         return self._client.request("POST", "/v1/testing/audit", body={"domain": clean})
+
+    def validate_email(self, email: str, *, check_mx: bool = True, check_suppression: bool = True) -> dict[str, Any]:
+        """POST /v1/validate."""
+        return self._client.request(
+            "POST",
+            "/v1/validate",
+            body={"email": email, "check_mx": check_mx, "check_suppression": check_suppression},
+        )
+
+    def validate_email_batch(self, emails: list[str], *, check_mx: bool = True, check_suppression: bool = True) -> dict[str, Any]:
+        """POST /v1/validate/batch (up to 100 addresses)."""
+        return self._client.request(
+            "POST",
+            "/v1/validate/batch",
+            body={"emails": list(emails), "check_mx": check_mx, "check_suppression": check_suppression},
+        )
+
+    def run_placement_test(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """POST /v1/tests/placement."""
+        body: dict[str, Any] = {}
+        if params is not None:
+            body.update(params)
+        body.update(kwargs)
+        return self._client.request("POST", "/v1/tests/placement", body=body)
+
+    def list_placement_tests(self, params: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> dict[str, Any]:
+        """GET /v1/tests/placement."""
+        qs = _build_query(params, **kwargs)
+        return self._client.request("GET", f"/v1/tests/placement{qs}")
+
+    def get_placement_test(self, test_id: str, *, poll: bool = True) -> dict[str, Any]:
+        """GET /v1/tests/placement/{id}."""
+        seg = _safe_id(test_id, "test_id")
+        qs = "" if poll else "?poll=0"
+        return self._client.request("GET", f"/v1/tests/placement/{seg}{qs}")
 
 
 class CredentialsClient:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "impulsemail"
-version = "0.2.0"
+version = "0.3.0"
 description = "Official zero-dependency Python 3.9+ SDK for the full ImpulseMail v1 HTTP API and signed webhooks."
 readme = "README.md"
 requires-python = ">=3.9"

@@ -449,12 +449,12 @@ class ClientTest(unittest.TestCase):
     def test_full_v1_1_api_parity_and_user_agent(self) -> None:
         import impulsemail
 
-        self.assertEqual(impulsemail.__version__, "0.2.0")
+        self.assertEqual(impulsemail.__version__, "0.3.0")
         client = ImpulseMail("imk_full_py", self.base_url)
 
         # Domains
         created = client.domains.create("Example.COM.", "oneclick")
-        self.assertEqual(self.state.last_request["headers"]["user-agent"], "impulsemail-python/0.2.0")
+        self.assertEqual(self.state.last_request["headers"]["user-agent"], "impulsemail-python/0.3.0")
         self.assertEqual(self.state.last_request["method"], "POST")
         self.assertEqual(self.state.last_request["body"], {"domain": "example.com", "list_unsub_mode": "oneclick"})
         self.assertEqual(created["domain"], "example.com")
